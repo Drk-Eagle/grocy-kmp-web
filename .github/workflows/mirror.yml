@@ -36,6 +36,7 @@ jobs:
           fi
 
           echo "Selected version: $VERSION"
+          VERSION="${VERSION#v}"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Log in to GitHub Container Registry
