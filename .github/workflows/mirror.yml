@@ -39,4 +39,37 @@ jobs:
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Log in to GitHub Container Registry
-        uses
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Mirror upstream Docker image
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          DESTINATION: ghcr.io/drk-eagle/grocy-kmp-web
+        run: |
+          set -euo pipefail
+
+          SOURCE="ghcr.io/patzly/grocy-kmp-web:${VERSION}"
+
+          echo "Checking upstream image: $SOURCE"
+
+          docker manifest inspect "$SOURCE" > /dev/null
+
+          echo "Checking existing mirrored version..."
+
+          if docker manifest inspect "${DESTINATION}:${VERSION}" > /dev/null 2>&1; then
+            echo "Version already mirrored. Nothing to do."
+            exit 0
+          fi
+
+          echo "Mirroring $VERSION..."
+
+          docker buildx imagetools create \
+            --tag "${DESTINATION}:${VERSION}" \
+            --tag "${DESTINATION}:latest" \
+            "$SOURCE"
+
+          echo "Successfully mirrored $VERSION"
