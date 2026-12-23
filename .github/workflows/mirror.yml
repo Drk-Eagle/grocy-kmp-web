@@ -21,21 +21,49 @@ jobs:
         run: |
           set -euo pipefail
 
-          VERSION=$(
+          TAGS=$(
             gh api --paginate repos/patzly/grocy-kmp/git/matching-refs/tags \
               --jq '.[].ref' |
             sed 's|refs/tags/||' |
-            grep -E '^v?[0-9]+\.[0-9]+\.[0-9]+(-rc[0-9]+)?$' |
-            sort -V |
-            tail -n 1
+            grep -E '^(nightly|v?[0-9]+\.[0-9]+\.[0-9]+(-rc[0-9]+)?)$' |
+            sort -u
           )
+
+          if [ -z "$TAGS" ]; then
+            echo "No suitable release tag found."
+            exit 1
+          fi
+
+          BEST_TAG=""
+          BEST_DATE=""
+          while IFS= read -r TAG; do
+            [ -n "$TAG" ] || continue
+
+            REF_INFO=$(gh api "repos/patzly/grocy-kmp/git/ref/tags/${TAG}" --jq '.object.type + \" \" + .object.sha')
+            REF_TYPE=${REF_INFO%% *}
+            REF_SHA=${REF_INFO##* }
+
+            if [ "$REF_TYPE" = "tag" ]; then
+              REF_SHA=$(gh api "repos/patzly/grocy-kmp/git/tags/${REF_SHA}" --jq '.object.sha')
+            fi
+
+            COMMIT_DATE=$(gh api "repos/patzly/grocy-kmp/commits/${REF_SHA}" --jq '.commit.committer.date')
+            echo "Candidate ${TAG} -> ${COMMIT_DATE}"
+
+            if [ -z "$BEST_DATE" ] || [ "$COMMIT_DATE" \> "$BEST_DATE" ]; then
+              BEST_DATE="$COMMIT_DATE"
+              BEST_TAG="$TAG"
+            fi
+          done <<< "$TAGS"
+
+          VERSION="$BEST_TAG"
 
           if [ -z "$VERSION" ]; then
             echo "No suitable release tag found."
             exit 1
           fi
 
-          echo "Selected version: $VERSION"
+          echo "Selected version: $VERSION ($BEST_DATE)"
           VERSION="${VERSION#v}"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
