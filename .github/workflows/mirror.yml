@@ -48,6 +48,13 @@ jobs:
             fi
 
             COMMIT_DATE=$(gh api "repos/patzly/grocy-kmp/commits/${REF_SHA}" --jq '.commit.committer.date')
+            CANDIDATE_VERSION="${TAG#v}"
+
+            if ! docker manifest inspect "ghcr.io/patzly/grocy-kmp-web:${CANDIDATE_VERSION}" > /dev/null 2>&1; then
+              echo "Skipping ${TAG}: no matching container image"
+              continue
+            fi
+
             echo "Candidate ${TAG} -> ${COMMIT_DATE}"
 
             if [ -z "$BEST_DATE" ] || [ "$COMMIT_DATE" \> "$BEST_DATE" ]; then
