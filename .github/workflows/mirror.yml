@@ -39,7 +39,7 @@ jobs:
           while IFS= read -r TAG; do
             [ -n "$TAG" ] || continue
 
-            REF_INFO=$(gh api "repos/patzly/grocy-kmp/git/ref/tags/${TAG}" --jq '.object.type + \" \" + .object.sha')
+            REF_INFO=$(gh api "repos/patzly/grocy-kmp/git/ref/tags/${TAG}" --jq '.object.type + " " + .object.sha')
             REF_TYPE=${REF_INFO%% *}
             REF_SHA=${REF_INFO##* }
 
